@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'sha256-Qpuv73nYMs4dYQGgJuJ6UX38O4HsMQppcfK0m7NTs3s=' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://huggingface.co https://*.huggingface.co https://hf.co https://*.hf.co; worker-src 'self' blob:; child-src blob:; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'sha256-7zp/MtH0sVX6x9QcS9U/IXSGRMBiDbMkuvWM5PWqHRY=' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://huggingface.co https://*.huggingface.co https://hf.co https://*.hf.co; worker-src 'self' blob:; child-src blob:; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Permissions-Policy" content="camera=(), microphone=(), geolocation=()">
 <!-- Security notes: inline module SHA-256 is enforced by the CSP hash above. Remote runtime packages are version-pinned; native SRI cannot be attached to dynamic import(). For cryptographic integrity of those packages, vendor audited files locally and pin their SHA-256 before enabling offline/local-only mode. -->
@@ -376,7 +376,7 @@ async function prepareExportEncoder(){
   return ffmpegInstance;
 }
 function subtitleLayout(ctx,w,h,segment){
-  const st=segment,scale=w/1280,max=w*st.maxWidth/100;
+  const st=segment,scale=Math.min(w,h)/720,max=w*st.maxWidth/100;
   let font=Math.max(12,Math.min(120,st.fontSize))*scale,lines;
   for(let attempt=0;attempt<55;attempt++){
     ctx.font='800 '+font+'px Inter, sans-serif';
