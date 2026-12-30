@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'sha256-75WuDQaPEtVjgOxVldQTzTCjunhOVTzV97b+blFJMvA=' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://huggingface.co https://*.huggingface.co https://hf.co https://*.hf.co; worker-src 'self' blob:; child-src blob:; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'sha256-AgbHBUE7K7v3UBSu4FbHCfD5ZLOfrpvPvyuZKvmyzW8=' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://huggingface.co https://*.huggingface.co https://hf.co https://*.hf.co; worker-src 'self' blob:; child-src blob:; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Permissions-Policy" content="camera=(), microphone=(), geolocation=()">
 <!-- Security notes: inline module SHA-256 is enforced by the CSP hash above. Remote runtime packages are version-pinned; native SRI cannot be attached to dynamic import(). For cryptographic integrity of those packages, vendor audited files locally and pin their SHA-256 before enabling offline/local-only mode. -->
@@ -220,7 +220,8 @@ async function preparePipeline(){
   if(adapter && !forceCPU){
    setStatus('modelStatus','WebGPUを初期化しています…');
    try{
-    const gpuDtype=id==='onnx-community/whisper-small'?{encoder_model:'fp32',decoder_model_merged:'q4'}:common.dtype;
+    // Large v3 Turbo uses a 2.55 GB external fp32 encoder; avoid that browser memory burden.
+    const gpuDtype={encoder_model:id==='onnx-community/whisper-large-v3-turbo'||id==='onnx-community/whisper-medium-ONNX'?'q4':'fp32',decoder_model_merged:'q4'};
     pipeline=await makePipeline('automatic-speech-recognition',id,{...common,device:'webgpu',dtype:gpuDtype});
     pipelineDevice='webgpu';setStatus('modelStatus','WebGPUでモデルを準備しました。','ok');
    }catch(gpuError){
