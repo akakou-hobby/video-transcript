@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'sha256-1OuuwPa/lSoVkWVX03CtcX/wHH0RsWS5oyHe99mJavA=' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://huggingface.co https://*.huggingface.co https://hf.co https://*.hf.co; worker-src 'self' blob:; child-src blob:; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'sha256-VSrlL8na34EoJB2cFscmsbnSHRYS7eYJu6aO4/5lg9Q=' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://huggingface.co https://*.huggingface.co https://hf.co https://*.hf.co; worker-src 'self' blob:; child-src blob:; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Permissions-Policy" content="camera=(), microphone=(), geolocation=()">
 <!-- Security notes: inline module SHA-256 is enforced by the CSP hash above. Remote runtime packages are version-pinned; native SRI cannot be attached to dynamic import(). For cryptographic integrity of those packages, vendor audited files locally and pin their SHA-256 before enabling offline/local-only mode. -->
@@ -233,15 +233,15 @@ function badASR(text){const t=String(text||'').normalize('NFKC').replace(/\s+/g,
 $('stopASR').onclick=()=>{if(confirm('処理を中断してページを再読み込みします。未保存の編集内容が失われる可能性があります。'))location.reload();};
 $('transcribe').onclick=async()=>{
  if(!file)return;const btn=$('transcribe'),choice=$('asrLanguage').value;btn.disabled=true;$('asrLanguage').disabled=true;setOperation('文字起こし中');let skipped=0;forceCPU=false;const started=Date.now();let phaseStarted=started;$('computeDevice').disabled=true;$('wordTiming').disabled=true;$('stopASR').disabled=false;const tick=()=>{const sec=Math.floor((Date.now()-started)/1000);$('asrElapsed').textContent=`経過 ${sec}秒 / ${pipelineDevice||'準備中'}`+(Date.now()-phaseStarted>120000?' / 処理が長引いています。必要なら中断してください。':'');};tick();const timer=setInterval(tick,1000);
- try{let asr=await getPipeline();const {data,duration}=await extractAudio(file);mediaDuration=duration;const size=10*16000,total=Math.ceil(data.length/size),out=[];
- for(let i=0;i<total;i++){const part=data.subarray(i*size,Math.min((i+1)*size,data.length)),offset=i*10;let energy=0;for(const x of part)energy+=x*x;if(Math.sqrt(energy/part.length)<0.0001){progress('asrProgress',`無音区間 ${i+1}/${total}`,(i+1)/total*100);continue;}
+ try{let asr=await getPipeline();const {data,duration}=await extractAudio(file);mediaDuration=duration;const chunkSeconds=30,size=chunkSeconds*16000,total=Math.ceil(data.length/size),out=[];
+ for(let i=0;i<total;i++){const part=data.subarray(i*size,Math.min((i+1)*size,data.length)),offset=i*chunkSeconds;let energy=0;for(const x of part)energy+=x*x;if(Math.sqrt(energy/part.length)<0.0001){progress('asrProgress',`無音区間 ${i+1}/${total}`,(i+1)/total*100);continue;}
  let accepted=false;for(let attempt=0;attempt<3&&!accepted;attempt++){try{
  setStatus('asrStatus',`認識中 ${i+1}/${total}（試行 ${attempt+1}）`);progress('asrProgress',`認識中 ${i+1}/${total}`,i/total*100);
  const lang=choice==='en'?'en':'ja';
  phaseStarted=Date.now();const words=false;const result=await asr(part,{sampling_rate:16000,language:lang,task:'transcribe',return_timestamps:words?'word':true,max_new_tokens:192,do_sample:false});
  if(badASR(result.text)||badASR((result.chunks||[]).map(c=>c.text).join('')))throw new Error('異常な繰り返しまたは対象外文字を検出');
  const cues=(result.chunks||[]).map(c=>({start:offset+Math.max(0,c.timestamp?.[0]??0),end:offset+Math.min(part.length/16000,c.timestamp?.[1]??part.length/16000),text:String(c.text||'')})).filter(c=>c.end>c.start&&c.text.trim());
- if(cues.length)out.push(...(words?groupWordChunks(cues):cues));else if(result.text?.trim())out.push({start:offset,end:Math.min(duration,offset+10),text:result.text.trim()});accepted=true;
+ if(cues.length)out.push(...(words?groupWordChunks(cues):cues));else if(result.text?.trim())out.push({start:offset,end:Math.min(duration,offset+chunkSeconds),text:result.text.trim()});accepted=true;
  }catch(e){console.warn('ASR retry',e);if(attempt===1&&pipelineDevice==='webgpu'&&$('computeDevice').value==='auto'){forceCPU=true;try{await asr.dispose()}catch{}pipeline=null;pipelineModel='';asr=await getPipeline();}if(attempt===2){skipped++;setStatus('asrStatus',`認識失敗区間 ${i+1}/${total}: ${String(e.message||e)}`,'error');}}}
  progress('asrProgress',`認識中 ${i+1}/${total}`,(i+1)/total*100);}
  if(!out.length)throw new Error('有効な認識結果なし。言語を手動指定して再試行してください。');segments=out.sort((a,b)=>a.start-b.start);renderSegments();$('exportVideo').disabled=false;setStatus('asrStatus',`完了：${segments.length}件。認識失敗区間：${skipped}件。`,skipped?'error':'ok');notifyCompletion('文字起こし完了',`認識失敗区間：${skipped}件`);
