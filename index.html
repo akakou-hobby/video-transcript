@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'sha256-9SsWXThdFt7p4KFQxHEH1+KUMQdiTRrDYxDGOuvt47E=' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://huggingface.co https://*.huggingface.co https://hf.co https://*.hf.co; worker-src 'self' blob:; child-src blob:; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'sha256-L99hNa78BuFAT+2LKwcv3JboI+lGhM/+VvzuCNBCsDg=' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://huggingface.co https://*.huggingface.co https://hf.co https://*.hf.co; worker-src 'self' blob:; child-src blob:; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Permissions-Policy" content="camera=(), microphone=(), geolocation=()">
 <!-- Security notes: inline module SHA-256 is enforced by the CSP hash above. Remote runtime packages are version-pinned; native SRI cannot be attached to dynamic import(). For cryptographic integrity of those packages, vendor audited files locally and pin their SHA-256 before enabling offline/local-only mode. -->
@@ -344,7 +344,7 @@ $('video').ontimeupdate=()=>{$('currentTime').textContent=`${fmt($('video').curr
 function download(text,name,type){const blob=new Blob([text],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}function asText(){return segments.map(s=>s.text).join('\n')}function asSrt(){return segments.map((s,i)=>`${i+1}\n${stamp(s.start,true)} --> ${stamp(s.end,true)}\n${s.text}`).join('\n\n')}function asVtt(){return 'WEBVTT\n\n'+segments.map(s=>`${stamp(s.start)} --> ${stamp(s.end)}\n${s.text}`).join('\n\n')}
 $('saveTxt').onclick=()=>segments.length?download(asText(),safeName()+'.txt','text/plain;charset=utf-8'):toast('保存する文字起こしがありません');$('saveSrt').onclick=()=>segments.length?download(asSrt(),safeName()+'.srt','text/plain;charset=utf-8'):toast('保存する字幕がありません');$('saveVtt').onclick=()=>segments.length?download(asVtt(),safeName()+'.vtt','text/vtt;charset=utf-8'):toast('保存する字幕がありません');
 let ffmpegInstance=null;
-async function convertRecordingToMp4(webmBlob){
+async function prepareExportEncoder(){
   if(!ffmpegInstance){
     $('exportVideo').textContent='MP4変換ライブラリを準備中…';
     const [{FFmpeg},{toBlobURL}]=await Promise.all([
@@ -352,7 +352,7 @@ async function convertRecordingToMp4(webmBlob){
       import('https://unpkg.com/@ffmpeg/util@0.12.2/dist/esm/index.js')
     ]);
     ffmpegInstance=new FFmpeg();
-    ffmpegInstance.on('log',({message})=>{if(message)$('exportVideo').textContent='MP4変換中…'});ffmpegInstance.on('progress',({progress:p})=>{const pct=Number.isFinite(p)?80+Math.max(0,Math.min(1,p))*19:null;exportProgress('MP4エンコード中…',pct)});
+    ffmpegInstance.on('log',({message})=>{if(message)$('exportVideo').textContent='MP4変換中…'});ffmpegInstance.on('progress',({progress:p})=>{const pct=Number.isFinite(p)?20+Math.max(0,Math.min(1,p))*79:null;exportProgress('MP4エンコード中…',pct)});
     const base='https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm';
     try{await ffmpegInstance.load({
       classWorkerURL:new URL('./ffmpeg-worker.js',location.href).href,
@@ -360,20 +360,71 @@ async function convertRecordingToMp4(webmBlob){
       wasmURL:await toBlobURL(base+'/ffmpeg-core.wasm','application/wasm')
     });}catch(err){ffmpegInstance.terminate();ffmpegInstance=null;throw err}
   }
-  const input='recording.webm',output='subtitle.mp4';
-  try{
-    await ffmpegInstance.writeFile(input,new Uint8Array(await webmBlob.arrayBuffer()));
-    $('exportVideo').textContent='MP4へエンコード中…';
-    const code=await ffmpegInstance.exec(['-i',input,'-c:v','libx264','-preset','ultrafast','-crf','23','-pix_fmt','yuv420p','-c:a','aac','-b:a','160k','-movflags','+faststart',output]);
-    if(code!==0)throw new Error('FFmpegによるMP4エンコードに失敗しました (code '+code+')');
-    const data=await ffmpegInstance.readFile(output);
-    return new Blob([data.buffer],{type:'video/mp4'});
-  }finally{
-    await ffmpegInstance.deleteFile(input).catch(()=>{});
-    await ffmpegInstance.deleteFile(output).catch(()=>{});
-  }
+  return ffmpegInstance;
 }
-$('exportVideo').onclick=async()=>{if(!file||!segments.length)return;const v=$('video'),audioOnly=['mp3','wav','m4a','ogg','aac','flac'].includes(file.name.split('.').pop().toLowerCase());if(!window.MediaRecorder||!HTMLCanvasElement.prototype.captureStream){toast('このブラウザは動画書き出しに対応していません');return}if(!Number.isFinite(v.duration)||v.duration<=0){toast('メディアの長さを取得できません。ファイルが未完成・破損していないか確認してください');return}if(!audioOnly&&(!v.videoWidth||!v.videoHeight)){toast('動画フレームを読み込めません。MP4のインデックス未完成や非対応コーデックの可能性があります。音声の文字起こしとSRT保存は利用できます');return}const wasPlaying=!v.paused,oldTime=v.currentTime;setOperation('MP4を書き出し中');exportProgress('動画を録画中…',0);v.pause();const canvas=document.createElement('canvas');canvas.width=audioOnly?1280:v.videoWidth;canvas.height=audioOnly?720:v.videoHeight;const ctx=canvas.getContext('2d');const stream=canvas.captureStream(30);let audioStream=null;try{if(v.captureStream)audioStream=v.captureStream();else if(v.mozCaptureStream)audioStream=v.mozCaptureStream();if(audioStream)audioStream.getAudioTracks().forEach(t=>stream.addTrack(t));}catch(e){}if(!stream.getAudioTracks().length){setOperation('');toast('音声トラックを取得できません。別形式のファイルをお試しください');stream.getTracks().forEach(t=>t.stop());return}let mime=['video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(x=>MediaRecorder.isTypeSupported(x))||'';if(!mime){setOperation('');toast('動画の一時録画に対応していません。Chrome / Edgeをお使いください');stream.getTracks().forEach(t=>t.stop());return}const rec=new MediaRecorder(stream,{mimeType:mime}),chunks=[];let frameId=null,watchdog=null,finished=false;const videoFrames=!audioOnly&&typeof v.requestVideoFrameCallback==='function';function cleanupRecording(){v.removeEventListener('ended',finishRecording);clearInterval(watchdog);if(frameId!==null){if(videoFrames)v.cancelVideoFrameCallback?.(frameId);else cancelAnimationFrame(frameId);frameId=null}}function finishRecording(){if(finished)return;finished=true;cleanupRecording();if(rec.state!=='inactive')rec.stop()}function scheduleFrame(){if(!finished)frameId=videoFrames?v.requestVideoFrameCallback(drawFrame):requestAnimationFrame(drawFrame)}let drawFrame=()=>{};rec.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};rec.onerror=()=>{finished=true;cleanupRecording();setOperation('');toast('動画書き出し中にエラーが発生しました');notifyCompletion('MP4の書き出しに失敗しました','動画録画中にエラーが発生しました。','export-error');stream.getTracks().forEach(t=>t.stop());$('exportVideo').disabled=false;$('exportVideo').textContent='字幕付きMP4を書き出す'};rec.onstop=async()=>{finished=true;cleanupRecording();const blob=new Blob(chunks,{type:mime});stream.getTracks().forEach(t=>t.stop());try{exportProgress('MP4エンコードを準備中…',80);const mp4=await convertRecordingToMp4(blob);exportProgress('MP4を保存しています…',100);download(mp4,safeName()+'_subtitle.mp4','video/mp4');toast('字幕付きMP4を書き出しました');notifyCompletion('MP4の書き出しが完了しました',safeName()+'_subtitle.mp4 を保存しました。','export-done')}catch(err){exportProgress('MP4変換エラー',null);console.error(err);toast('MP4変換エラー：'+(err?.message||err)+'。ネット接続・メモリ・ブラウザ対応を確認してください');notifyCompletion('MP4の書き出しに失敗しました',String(err?.message||err).slice(0,160),'export-error')}finally{setOperation('');setTimeout(()=>$('exportProgress').classList.remove('show'),1800);v.currentTime=oldTime;if(wasPlaying)v.play().catch(()=>{});$('exportVideo').disabled=false;$('exportVideo').textContent='字幕付きMP4を書き出す'}};$('exportVideo').disabled=true;$('exportVideo').textContent='書き出し中…';v.currentTime=0;try{await new Promise((resolve,reject)=>{if(v.readyState>=2)return resolve();const timer=setTimeout(()=>reject(new Error('メディアの読み込みがタイムアウトしました')),10000);v.addEventListener('canplay',()=>{clearTimeout(timer);resolve()},{once:true});v.addEventListener('error',()=>{clearTimeout(timer);reject(new Error('メディアをデコードできません'))},{once:true})});rec.start(250);v.addEventListener('ended',finishRecording,{once:true});await v.play();let lastTime=v.currentTime,lastAdvance=performance.now();watchdog=setInterval(()=>{if(finished)return;if(v.ended){finishRecording();return}if(v.currentTime>lastTime+.001){lastTime=v.currentTime;lastAdvance=performance.now()}else if(performance.now()-lastAdvance>10000){if(v.duration-v.currentTime<=.25){finishRecording()}else{finished=true;cleanupRecording();rec.onstop=null;if(rec.state!=='inactive')rec.stop();v.pause();stream.getTracks().forEach(t=>t.stop());setOperation('');exportProgress('録画が停止しました',null);$('exportVideo').disabled=false;$('exportVideo').textContent='字幕付きMP4を書き出す';toast('動画の再生が停止したため書き出しを中断しました');}}},250);drawFrame=function draw(){if(finished||rec.state!=='recording')return;exportProgress(`動画を録画中… ${fmt(v.currentTime)} / ${fmt(v.duration)}`,Math.min(79,(v.currentTime/Math.max(.01,v.duration))*79));if(audioOnly){ctx.fillStyle='#101a30';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.fillStyle='#263b68';ctx.beginPath();ctx.arc(canvas.width/2,canvas.height*.36,105,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#8298c8';ctx.lineWidth=7;ctx.beginPath();ctx.arc(canvas.width/2,canvas.height*.36,82,0,Math.PI*2);ctx.stroke();ctx.fillStyle='#fff';ctx.font='bold 30px sans-serif';ctx.textAlign='center';ctx.fillText(safeName().slice(0,48),canvas.width/2,canvas.height*.62)}else ctx.drawImage(v,0,0,canvas.width,canvas.height);const t=v.currentTime,s=segments.find(x=>t>=x.start&&t<=x.end);if(s){const st=getSubtitleStyle(s),font=Math.max(12,Math.min(120,canvas.width*st.fontSize/1280));ctx.font=`bold ${font}px sans-serif`;ctx.textAlign=st.align;ctx.textBaseline='top';const max=canvas.width*st.maxWidth/100;const wrapped=wrapJapaneseText(s.text,x=>ctx.measureText(x).width,max);const lines=wrapped.split('\n');const lineH=font*1.25;const customXY=st.customXY;const side=(canvas.width-max)/2;const x=customXY?canvas.width*Math.max(0,Math.min(100,Number(st.xPercent)))/100+(st.align==='left'?-max/2:st.align==='right'?max/2:0):(st.align==='left'?side:st.align==='right'?canvas.width-side:canvas.width/2);let y=customXY?canvas.height*Math.max(0,Math.min(100,Number(st.yPercent)))/100-(lines.length*lineH)/2:(st.position==='top'?canvas.height*.08:st.position==='middle'?(canvas.height-lines.length*lineH)/2:canvas.height*.92-lines.length*lineH);ctx.lineWidth=Math.max(3,font*.15);ctx.strokeStyle='rgba(0,0,0,.9)';ctx.fillStyle='#fff';lines.forEach((l,i)=>{ctx.strokeText(l,x,y+i*lineH);ctx.fillText(l,x,y+i*lineH)})}if(v.ended){finishRecording();return}scheduleFrame()};if(v.ended)finishRecording();else if(videoFrames)scheduleFrame();else drawFrame()}catch(err){cleanupRecording();if(rec.state==='recording')finishRecording();else{stream.getTracks().forEach(t=>t.stop());setOperation('');$('exportVideo').disabled=false;$('exportVideo').textContent='字幕付きMP4を書き出す';toast('書き出し準備エラー：'+err.message);notifyCompletion('MP4の書き出しに失敗しました',String(err?.message||err).slice(0,160),'export-error')}}};
+function subtitleOverlay(canvas,segment){
+  const ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+  ctx.clearRect(0,0,w,h);
+  if(segment){
+    const st=segment,font=Math.max(12,Math.min(120,w*st.fontSize/1280));
+    ctx.font='bold '+font+'px sans-serif';ctx.textAlign=st.align;ctx.textBaseline='top';
+    const max=w*st.maxWidth/100,lines=wrapJapaneseText(segment.text,x=>ctx.measureText(x).width,max).split('\n'),lineH=font*1.25,side=(w-max)/2;
+    const x=st.customXY?w*Math.max(0,Math.min(100,Number(st.xPercent)))/100+(st.align==='left'?-max/2:st.align==='right'?max/2:0):(st.align==='left'?side:st.align==='right'?w-side:w/2);
+    const y=st.customXY?h*Math.max(0,Math.min(100,Number(st.yPercent)))/100-lines.length*lineH/2:(st.position==='top'?h*.08:st.position==='middle'?(h-lines.length*lineH)/2:h*.92-lines.length*lineH);
+    ctx.lineWidth=Math.max(3,font*.15);ctx.strokeStyle='rgba(0,0,0,.9)';ctx.fillStyle='#fff';
+    lines.forEach((l,i)=>{ctx.strokeText(l,x,y+i*lineH);ctx.fillText(l,x,y+i*lineH)});
+  }
+  return new Promise((resolve,reject)=>canvas.toBlob(blob=>blob?resolve(blob):reject(new Error('字幕画像を生成できません')),'image/png'));
+}
+async function directSubtitleExport(source,duration,w,h,audioOnly,captions){
+  const ff=await prepareExportEncoder(),paths=new Set(),input='original.media',output='subtitle.mp4',manifest='overlays.ffconcat';
+  async function write(path,bytes){paths.add(path);await ff.writeFile(path,bytes)}
+  try{
+    await write(input,new Uint8Array(await source.arrayBuffer()));
+    const canvas=document.createElement('canvas');canvas.width=w;canvas.height=h;
+    const end=Math.max(1,Math.ceil(duration*1000));
+    const ranges=captions.map((s,i)=>({i,s,start:Math.max(0,Math.min(end,Math.round(s.start*1000))),end:Math.max(0,Math.min(end,Math.round(s.end*1000)))})).filter(r=>r.end>r.start);
+    const boundaries=[...new Set([0,end,...ranges.flatMap(r=>[r.start,r.end])])].sort((a,b)=>a-b);
+    const timeline=['ffconcat version 1.0'],images=new Map();
+    for(let i=0;i<boundaries.length-1;i++){
+      const t=boundaries[i],next=boundaries[i+1],r=ranges.find(r=>r.start<=t&&r.end>t),key=r?r.i:-1;
+      if(!images.has(key)){
+        const name='overlay_'+(key+1)+'.png',blob=await subtitleOverlay(canvas,r?.s);
+        await write(name,new Uint8Array(await blob.arrayBuffer()));images.set(key,name);
+      }
+      timeline.push("file '"+images.get(key)+"'","option framerate 1000","duration "+((next-t)/1000).toFixed(3));
+      exportProgress('字幕画像を準備中…',5+15*(i+1)/(boundaries.length-1));
+    }
+    // A final transparent frame prevents the last subtitle from extending beyond its interval.
+    if(!images.has(-1)){const blob=await subtitleOverlay(canvas,null);await write('overlay_0.png',new Uint8Array(await blob.arrayBuffer()));images.set(-1,'overlay_0.png')}
+    timeline.push("file '"+images.get(-1)+"'","option framerate 1000");
+    await write(manifest,new TextEncoder().encode(timeline.join('\n')+'\n'));
+    paths.add(output);
+    const args=['-i',input];
+    if(audioOnly)args.push('-f','lavfi','-i','color=c=0x101a30:s='+w+'x'+h+':r=30');
+    args.push('-f','concat','-safe','0','-i',manifest);
+    const video=audioOnly?'1:v':'0:v',overlay=audioOnly?'2:v':'1:v';
+    args.push('-filter_complex','['+video+']['+overlay+']overlay=eof_action=pass:repeatlast=0,pad=ceil(iw/2)*2:ceil(ih/2)*2[v]','-map','[v]','-map','0:a?','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-fps_mode','passthrough','-c:a','aac','-b:a','192k','-t',String(duration),'-movflags','+faststart','-y',output);
+    exportProgress('元動画に字幕を合成中…',20);
+    const result=await ff.exec(args);
+    if(result!==0)throw new Error('FFmpegによるMP4エンコードに失敗しました (code '+result+')');
+    const data=await ff.readFile(output);
+    return new Blob([data],{type:'video/mp4'});
+  }finally{for(const path of paths)await ff.deleteFile(path).catch(()=>{})}
+}
+$('exportVideo').onclick=async()=>{
+  if(!file||!segments.length||$('exportVideo').disabled)return;
+  const source=file,v=$('video'),duration=v.duration,audioOnly=['mp3','wav','m4a','ogg','aac','flac'].includes(source.name.split('.').pop().toLowerCase());
+  if(!Number.isFinite(duration)||duration<=0){toast('メディアの長さを取得できません');return}
+  if(!audioOnly&&(!v.videoWidth||!v.videoHeight)){toast('動画の解像度を取得できません');return}
+  const name=safeName()+'_subtitle.mp4',captions=segments.map(s=>({...s,...getSubtitleStyle(s)}));
+  $('exportVideo').disabled=true;setOperation('MP4を書き出し中');exportProgress('MP4変換を準備中…',0);
+  try{
+    const mp4=await directSubtitleExport(source,duration,audioOnly?1280:v.videoWidth,audioOnly?720:v.videoHeight,audioOnly,captions);
+    exportProgress('MP4を保存しています…',100);download(mp4,name,'video/mp4');toast('字幕付きMP4を書き出しました');notifyCompletion('MP4の書き出しが完了しました',name+' を保存しました。','export-done');
+  }catch(err){console.error(err);exportProgress('MP4変換エラー',null);toast('MP4変換エラー：'+(err?.message||err));notifyCompletion('MP4の書き出しに失敗しました',String(err?.message||err).slice(0,160),'export-error')}
+  finally{setOperation('');setTimeout(()=>$('exportProgress').classList.remove('show'),1800);$('exportVideo').disabled=!file||!segments.length;$('exportVideo').textContent='字幕付きMP4を書き出す'}
+};
 // 作業プロジェクトはJSONで保存。メディア本体は巨大化を避けて含めず、再読込時に元ファイルを再選択する方式。
 function projectSnapshot(){return {app:'LOCAL TRANSCRIBE',version:PROJECT_VERSION,savedAt:new Date().toISOString(),media:file?{name:file.name,size:file.size,lastModified:file.lastModified,type:file.type}:null,playhead:Number($('video').currentTime)||0,subtitleDefaults:{...subtitleDefaults},segments:segments.map(s=>({...s})),model:$('model').value||''}}
 function saveProjectFile(){const data=projectSnapshot();if(!data.segments.length&&!data.media){toast('保存する作業データがありません');return}download(JSON.stringify(data,null,2),safeName()+'_project.json','application/json;charset=utf-8');toast('作業データを保存しました')}
