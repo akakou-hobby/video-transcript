@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'sha256-BRI4WA/XUnd0otHkSb+GfCR0LTmCCWpQbla6TnT5Dsw=' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://huggingface.co https://*.huggingface.co https://hf.co https://*.hf.co; worker-src 'self' blob:; child-src blob:; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'sha256-nY968WU49uV73udpw3fjQ05iBUnXPIgebnSG6B2ob5U=' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://huggingface.co https://*.huggingface.co https://hf.co https://*.hf.co; worker-src 'self' blob:; child-src blob:; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Permissions-Policy" content="camera=(), microphone=(), geolocation=()">
 <!-- Security notes: inline module SHA-256 is enforced by the CSP hash above. Remote runtime packages are version-pinned; native SRI cannot be attached to dynamic import(). For cryptographic integrity of those packages, vendor audited files locally and pin their SHA-256 before enabling offline/local-only mode. -->
@@ -65,7 +65,7 @@
 <main class="layout">
 <aside class="left">
 <section class="card"><div class="card-head"><h3>ファイルを読み込む</h3><span class="eyebrow">01 / INPUT</span></div><div class="upload" id="drop"><div class="upicon">↥</div><strong>ファイルをドラッグ＆ドロップ</strong><small>または、デバイスからファイルを選択</small><button class="secondary" id="pick">ファイルを選択</button><input id="file" type="file" accept="audio/*,video/mp4,video/webm,video/quicktime,.m4a,.mp3,.wav,.webm,.mp4" hidden></div><div class="filemeta" id="filemeta"><div>▣</div><div class="fname" id="filename">—<small id="filesize"></small></div><button class="ghost" id="remove" title="ファイルを外す">×</button></div><p class="hint">対応形式：MP4 / MP3 / WAV / M4A / WebM など</p><div class="notice">🔒 <strong>プライバシー保護</strong><br>選択したメディアはブラウザ内で処理します。文字起こしAPIへのアップロードは行いません。</div></section>
-<section class="card"><div class="card-head"><h3>AIモデル設定</h3><span class="eyebrow">02 / MODEL</span></div><label class="hint" for="model">使用するWhisperモデル</label><label for="computeDevice">AI実行デバイス</label><select id="computeDevice"><option value="auto">自動（GPU優先）</option><option value="webgpu">GPU（WebGPU）</option><option value="wasm">CPU（WASM）</option></select><label for="model">モデル</label><select id="model" class="model-select"><option value="onnx-community/whisper-tiny">Tiny — 軽量・高速</option><option value="onnx-community/whisper-base">Base — 標準</option><option value="onnx-community/whisper-small" selected>Small — バランス型</option><option value="onnx-community/whisper-medium">Medium — 高精度</option><option value="onnx-community/whisper-large-v3-turbo">Large v3 Turbo — 高精度・高速</option></select><div class="model-info" id="modelInfo"><strong>Small</strong>　精度と速度のバランスが良い標準モデル。一般的な会議・インタビューにおすすめ。<br>目安：数百MB〜 / メモリに余裕のあるPC向け</div><div class="model-actions"><button class="secondary" id="loadModel">モデルを準備</button><button class="ghost" id="clearModel">状態をリセット</button></div><div class="progress-wrap" id="modelProgress"><div class="progress-top"><span id="modelProgressLabel">モデルを取得中…</span><span id="modelPercent">—</span></div><div class="bar"><span id="modelBar"></span></div></div><div class="status" id="modelStatus">モデル未読み込み。初回はモデルファイルの取得が必要です。</div></section>
+<section class="card"><div class="card-head"><h3>AIモデル設定</h3><span class="eyebrow">02 / MODEL</span></div><label class="hint" for="model">使用するWhisperモデル</label><label for="computeDevice">AI実行デバイス</label><select id="computeDevice"><option value="auto">自動（GPU優先）</option><option value="webgpu">GPU（WebGPU）</option><option value="wasm">CPU（WASM）</option></select><label for="model">モデル</label><select id="model" class="model-select"><option value="onnx-community/whisper-tiny">Tiny — 軽量・高速</option><option value="onnx-community/whisper-base">Base — 標準</option><option value="onnx-community/whisper-small" selected>Small — バランス型</option><option value="onnx-community/whisper-medium">Medium — 高精度</option><option value="onnx-community/whisper-large-v3-turbo">Large v3 Turbo — 高精度・高速</option></select><div class="model-info" id="modelInfo"><strong>Small</strong>　精度と速度のバランスが良い標準モデル。一般的な会議・インタビューにおすすめ。<br>目安：数百MB〜 / メモリに余裕のあるPC向け</div><label><input type="checkbox" id="autoPrepare" checked> 取得済みモデルを起動時に自動準備</label><div class="hint" id="modelCacheStatus" role="status">キャッシュ確認中…</div><button class="ghost" id="persistModels" type="button">キャッシュの保持をリクエスト</button><div class="model-actions"><button class="secondary" id="loadModel">モデルを準備</button><button class="ghost" id="clearModel">状態をリセット</button></div><div class="progress-wrap" id="modelProgress"><div class="progress-top"><span id="modelProgressLabel">モデルを取得中…</span><span id="modelPercent">—</span></div><div class="bar"><span id="modelBar"></span></div></div><div class="status" id="modelStatus">モデル未読み込み。初回はモデルファイルの取得が必要です。</div></section>
 <section class="card"><div class="card-head"><h3>文字起こし</h3><span class="eyebrow">03 / TRANSCRIBE</span></div><label for="asrLanguage">認識言語（翻訳なし）</label><select id="asrLanguage" style="width:100%;margin-bottom:10px"><option value="ja" selected>日本語</option><option value="en">英語</option></select><label><input type="checkbox" id="wordTiming" checked> 単語単位の字幕時刻を優先（全5モデルで時刻対応版を使用）</label><p class="hint">非対応時は同じデバイスで区間時刻に切り替えます。初回は別モデルの取得が必要な場合があります。</p><button type="button" id="stopASR" disabled>中断（ページ再読み込み）</button><div id="asrElapsed" role="status"></div><button class="primary" id="transcribe" style="width:100%" disabled>▶　文字起こしを開始</button><div class="progress-wrap" id="asrProgress"><div class="progress-top"><span id="asrLabel">音声を解析中…</span><span id="asrPercent">0%</span></div><div class="bar"><span id="asrBar"></span></div></div><div class="status" id="asrStatus">ファイルを読み込むと開始できます。</div><p class="hint">※ 初回はモデル取得に時間がかかります。長時間ファイルはPCのメモリ・性能に応じて処理時間が変わります。</p><div class="notice"><strong>バックグラウンド処理：</strong>別タブに切り替えても処理継続を試み、完了時に通知します。事前に画面上部の「完了通知を有効化」を押してください。タブやブラウザを閉じる・端末をスリープする・ブラウザがタブを破棄する場合は処理が中断されることがあります。</div></section>
 </aside>
 <section class="right">
@@ -149,9 +149,19 @@ $('pick').onclick=()=>$('file').click();$('file').onchange=e=>setFile(e.target.f
  subtitleOn=true;$('muteSubtitle').textContent='字幕 ON';
 }
 $('remove').onclick=()=>{clearMedia();setStatus('asrStatus','ファイルを読み込むと開始できます。');toast('ファイルを外しました')};
-$('model').onchange=()=>{const m=models[$('model').value];$('modelInfo').innerHTML=`<strong>${m.name}</strong>　${m.desc}<br>${m.memory}`;if(pipelineModel!==$('model').value){pipeline=null;pipelineModel='';setStatus('modelStatus','モデル未読み込み。選択したモデルを準備してください。')}};
+$('model').onchange=()=>{const m=models[$('model').value];$('modelInfo').innerHTML=`<strong>${m.name}</strong>　${m.desc}<br>${m.memory}`;if(pipelineModel!==selectedModelId()){setStatus('modelStatus','モデル未読み込み。選択したモデルを準備してください。')}};
 let pipelineDevice="", forceCPU=false;
-async function getPipeline(){
+const MODEL_PREFS='local-transcribe-model-prefs-v1',MODEL_MANIFEST='local-transcribe-model-cache-v1';
+function readLocal(key){try{return JSON.parse(localStorage.getItem(key)||'{}')||{}}catch{return {}}}
+function writeLocal(key,value){try{localStorage.setItem(key,JSON.stringify(value))}catch(e){console.warn('設定保存不可',e)}}
+function selectedModelId(){return $('model').value+($('wordTiming').checked?'_timestamped':'')}
+function saveModelPrefs(){writeLocal(MODEL_PREFS,{model:$('model').value,device:$('computeDevice').value,language:$('asrLanguage').value,words:$('wordTiming').checked,auto:$('autoPrepare').checked})}
+async function modelCacheEntries(id){if(!('caches'in window))return [];const entries=[];for(const name of await caches.keys()){const cache=await caches.open(name);for(const req of await cache.keys()){const u=new URL(req.url);if(u.hostname==='huggingface.co'&&u.pathname.startsWith('/'+id+'/'))entries.push({name,url:req.url})}}return entries}
+async function checkModelCache(id){try{const expected=readLocal(MODEL_MANIFEST)[id];if(!Array.isArray(expected)||!expected.length)return false;const actual=await modelCacheEntries(id);const keys=new Set(actual.map(e=>e.name+' '+e.url));return expected.every(e=>keys.has(e.name+' '+e.url))}catch{return false}}
+async function refreshModelCache(){const id=selectedModelId();const ready=await checkModelCache(id);if(id===selectedModelId())$('modelCacheStatus').textContent=ready?'モデルファイル：前回取得分をキャッシュで確認済み':'モデルファイル：未取得またはキャッシュ未確認';return ready}
+let preparingModel=null;
+function getPipeline(){if(preparingModel)return preparingModel;const controls=['model','wordTiming','clearModel'];const states=controls.map(id=>$(id).disabled);controls.forEach(id=>$(id).disabled=true);preparingModel=preparePipeline().finally(()=>{controls.forEach((id,i)=>$(id).disabled=states[i]);preparingModel=null});return preparingModel}
+async function preparePipeline(){
  const selected=$('model').value;const id=$('wordTiming').checked?selected+'_timestamped':selected;
  const deviceChoice=$('computeDevice').value;
  if(pipeline&&pipelineModel===id&&(deviceChoice==='auto'||pipelineDevice===deviceChoice)&&(!forceCPU||pipelineDevice==='wasm'))return pipeline;
@@ -180,10 +190,9 @@ async function getPipeline(){
     console.info('ONNX WASM threads:',env.backends.onnx.wasm.numThreads,'crossOriginIsolated:',!!isolated);
    }
   }catch(configError){console.warn('WASM設定を既定値で続行します',configError)}
-  let last=0;
   const progress_callback=p=>{
-   if(p.status==='progress'&&p.total){const n=p.progress/p.total*100;if(n-last>1){last=n;progress('modelProgress',(p.file?'取得中：'+p.file:'モデルファイル取得中…'),n)}}
-   else if(p.status==='done'){progress('modelProgress','取得完了',100)}
+   if(p.status==='progress'&&p.total){const n=Number.isFinite(p.progress)?p.progress:p.loaded/p.total*100;progress('modelProgress',(p.file?'取得中：'+p.file:'モデルファイル取得中…'),n);setStatus('modelStatus','モデルファイルを読み込み中…')}
+   else if(p.status==='done'){progress('modelProgress','ファイル取得完了・初期化中…',null);setStatus('modelStatus','モデルの初期化中…')}
   };
   const common={dtype:'q8',progress_callback};
   let adapter=null;
@@ -209,6 +218,8 @@ async function getPipeline(){
    pipelineDevice='wasm';setStatus('modelStatus','CPU/WASMでモデルを準備しました。GPUは使用していません。','ok');
   }
   pipelineModel=id;
+  try{const entries=await modelCacheEntries(id);if(entries.length){const manifest=readLocal(MODEL_MANIFEST);manifest[id]=entries;writeLocal(MODEL_MANIFEST,manifest)}}catch(e){console.warn('キャッシュ確認不可',e)}
+  await refreshModelCache();progress('modelProgress','準備完了',100);saveModelPrefs();
   toast('モデルを準備しました');
   notifyCompletion('モデルの準備が完了しました',`${models[id]?.name||id}を利用できます。`,'model-ready');
   return pipeline;
@@ -352,6 +363,14 @@ const originalRenderSegments=renderSegments;renderSegments=function(){originalRe
 $('defaultPosition').addEventListener('change',scheduleAutosave);$('defaultAlign').addEventListener('change',scheduleAutosave);$('defaultFontSize').addEventListener('change',scheduleAutosave);$('segments').addEventListener('input',scheduleAutosave);$('segments').addEventListener('change',scheduleAutosave);
 window.addEventListener('beforeunload',()=>{try{localStorage.setItem(AUTOSAVE_KEY,JSON.stringify(projectSnapshot()))}catch(e){}});
 restoreAutosave();
+const prefs=readLocal(MODEL_PREFS);
+for(const [id,key] of [['model','model'],['computeDevice','device'],['asrLanguage','language']]){if(Array.from($(id).options).some(o=>o.value===prefs[key]))$(id).value=prefs[key]}
+if(typeof prefs.words==='boolean')$('wordTiming').checked=prefs.words;
+if(typeof prefs.auto==='boolean')$('autoPrepare').checked=prefs.auto;
+$('model').onchange();
+for(const id of ['model','computeDevice','asrLanguage','wordTiming','autoPrepare'])$(id).addEventListener('change',()=>{saveModelPrefs();void refreshModelCache()});
+$('persistModels').onclick=async()=>{try{const ok=await navigator.storage?.persist?.();toast(ok?'永続ストレージが許可されました':'永続ストレージは許可されませんでした（通常キャッシュは利用可能）')}catch{toast('永続ストレージを利用できません')}};
+(async()=>{const id=selectedModelId();const ready=await refreshModelCache();if(ready&&id===selectedModelId()&&$('autoPrepare').checked&&!activeOperation&&!preparingModel){try{await getPipeline()}catch(e){console.warn('自動準備失敗',e)}}})();
 $('clearAll').onclick=()=>{if(!confirm('動画・音声ファイルと文字起こし結果をすべてクリアしますか？'))return;clearMedia();segments=[];renderSegments();$('exportVideo').disabled=true;$('asrProgress').classList.remove('show');$('exportProgress').classList.remove('show');$('asrBar').style.width='0%';$('asrPercent').textContent='0%';localStorage.removeItem(AUTOSAVE_KEY);pendingProjectMedia=null;setStatus('asrStatus','ファイルを読み込むと開始できます。');toast('動画・音声と作業内容をすべてクリアしました')};
 </script>
 </body></html>
