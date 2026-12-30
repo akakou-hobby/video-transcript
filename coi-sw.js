@@ -11,6 +11,7 @@ self.addEventListener('activate', event => {
 });
 self.addEventListener('fetch', event => {
   const request = event.request;
+  if (/iPad|iPhone|iPod/.test(self.navigator.userAgent) || (/Macintosh/.test(self.navigator.userAgent) && /Mobile/.test(self.navigator.userAgent))) return;
   if (request.mode !== 'navigate' && !['worker', 'sharedworker'].includes(request.destination)) return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
@@ -25,5 +26,16 @@ self.addEventListener('fetch', event => {
       statusText: response.statusText,
       headers
     });
+  })());
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  event.waitUntil((async () => {
+    const url = new URL('./', self.registration.scope).href;
+    const windows = await self.clients.matchAll({type:'window',includeUncontrolled:true});
+    const client = windows.find(c => c.url.startsWith(url));
+    if(client) return client.focus();
+    return self.clients.openWindow(url);
   })());
 });
