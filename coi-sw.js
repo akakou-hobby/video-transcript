@@ -11,11 +11,12 @@ self.addEventListener('activate', event => {
 });
 self.addEventListener('fetch', event => {
   const request = event.request;
-  if (request.mode !== 'navigate') return;
+  if (request.mode !== 'navigate' && !['worker', 'sharedworker'].includes(request.destination)) return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
   event.respondWith((async () => {
     const response = await fetch(request);
+    if (response.type === 'opaqueredirect' || response.type === 'opaque' || response.status === 0) return response;
     const headers = new Headers(response.headers);
     headers.set('Cross-Origin-Opener-Policy', 'same-origin');
     headers.set('Cross-Origin-Embedder-Policy', 'credentialless');
