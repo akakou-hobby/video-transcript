@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'sha256-++QB7qF6914DHTAqEpEGygLrg7FQbdhnSmBgy823U8I=' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://huggingface.co https://*.huggingface.co https://hf.co https://*.hf.co; worker-src 'self' blob:; child-src blob:; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'sha256-PjaJCFzUvVIoa7IyTPfQfdYJ7Bdc916zM6KSyS08gew=' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://huggingface.co https://*.huggingface.co https://hf.co https://*.hf.co; worker-src 'self' blob:; child-src blob:; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Permissions-Policy" content="camera=(), microphone=(), geolocation=()">
 <!-- Security notes: inline module SHA-256 is enforced by the CSP hash above. Remote runtime packages are version-pinned; native SRI cannot be attached to dynamic import(). For cryptographic integrity of those packages, vendor audited files locally and pin their SHA-256 before enabling offline/local-only mode. -->
@@ -348,12 +348,12 @@ async function convertRecordingToMp4(webmBlob){
   if(!ffmpegInstance){
     $('exportVideo').textContent='MP4変換ライブラリを準備中…';
     const [{FFmpeg},{toBlobURL}]=await Promise.all([
-      import('https://unpkg.com/@ffmpeg/ffmpeg@0.12.10/dist/esm/index.js'),
+      import('./ffmpeg-local.js'),
       import('https://unpkg.com/@ffmpeg/util@0.12.2/dist/esm/index.js')
     ]);
     ffmpegInstance=new FFmpeg();
     ffmpegInstance.on('log',({message})=>{if(message)$('exportVideo').textContent='MP4変換中…'});ffmpegInstance.on('progress',({progress:p})=>{const pct=Number.isFinite(p)?80+Math.max(0,Math.min(1,p))*19:null;exportProgress('MP4エンコード中…',pct)});
-    const base='https://unpkg.com/@ffmpeg/core@0.12.6/dist/umd';
+    const base='https://unpkg.com/@ffmpeg/core@0.12.6/dist/esm';
     try{await ffmpegInstance.load({
       classWorkerURL:new URL('./ffmpeg-worker.js',location.href).href,
       coreURL:await toBlobURL(base+'/ffmpeg-core.js','text/javascript'),
