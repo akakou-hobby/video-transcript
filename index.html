@@ -2,7 +2,7 @@
 <html lang="ja">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'sha256-aGwZhFeA968zxlwQtkGL7b/LSO2sDkG2RF5F5Y65bLA=' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://huggingface.co https://*.huggingface.co https://hf.co https://*.hf.co; worker-src 'self' blob:; child-src blob:; upgrade-insecure-requests">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; base-uri 'none'; object-src 'none'; form-action 'self'; script-src 'self' 'sha256-igSb2GxdU89Vi8Av8TZRMAZSiIXKTz6AtdQ5dx/KuFc=' 'wasm-unsafe-eval' blob: https://cdn.jsdelivr.net https://unpkg.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; font-src 'self' data:; connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://huggingface.co https://*.huggingface.co https://hf.co https://*.hf.co; worker-src 'self' blob:; child-src blob:; upgrade-insecure-requests">
 <meta name="referrer" content="no-referrer">
 <meta http-equiv="Permissions-Policy" content="camera=(), microphone=(), geolocation=()">
 <!-- Security notes: inline module SHA-256 is enforced by the CSP hash above. Remote runtime packages are version-pinned; native SRI cannot be attached to dynamic import(). For cryptographic integrity of those packages, vendor audited files locally and pin their SHA-256 before enabling offline/local-only mode. -->
@@ -422,7 +422,7 @@ async function directSubtitleExport(source,duration,w,h,audioOnly,captions){
     if(audioOnly)args.push('-f','lavfi','-i','color=c=0x101a30:s='+w+'x'+h+':r=30');
     args.push('-f','concat','-safe','0','-i',manifest);
     const video=audioOnly?'1:v':'0:v',overlay=audioOnly?'2:v':'1:v';
-    args.push('-filter_complex','['+video+']['+overlay+']overlay=eof_action=pass:repeatlast=0,pad=ceil(iw/2)*2:ceil(ih/2)*2[v]','-map','[v]','-map','0:a?','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-fps_mode','passthrough','-c:a','aac','-b:a','192k','-t',String(duration),'-movflags','+faststart','-y',output);
+    args.push('-filter_complex','['+video+']scale='+w+':'+h+',setsar=1[base];['+overlay+']setsar=1[sub];[base][sub]overlay=eof_action=pass:repeatlast=0:format=yuv444,pad=ceil(iw/2)*2:ceil(ih/2)*2,setsar=1[v]','-map','[v]','-map','0:a?','-c:v','libx264','-preset','veryfast','-crf','18','-pix_fmt','yuv420p','-fps_mode','passthrough','-c:a','aac','-b:a','192k','-t',String(duration),'-movflags','+faststart','-y',output);
     exportProgress('元動画に字幕を合成中…',20);
     const result=await ff.exec(args);
     if(result!==0)throw new Error('FFmpegによるMP4エンコードに失敗しました (code '+result+')');
